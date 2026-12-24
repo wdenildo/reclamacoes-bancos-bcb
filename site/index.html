@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Por que o ranking do Banco Central exagera a diferença entre bancos grandes e pequenos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #ffffff;
+    --surface: #f8fafc;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --ink-3: #64748b;
+    --line: #e2e8f0;
+    --line-strong: #cbd5e1;
+    --accent: #0f4c5c;
+    --warn: #c2410c;
+    --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1220px; margin: 0 auto; padding: 0 24px 64px; }
+  header.mast { border-top: 4px solid var(--accent); border-bottom: 1px solid var(--line-strong); padding: 24px 0 20px; margin-bottom: 24px; }
+  .eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); font-weight: 600; margin-bottom: 8px; }
+  h1 { margin: 0 0 10px; font-size: clamp(23px, 3vw, 34px); line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; max-width: 30ch; text-wrap: balance; }
+  .lead { margin: 0; color: var(--ink-2); font-size: 15.5px; max-width: 72ch; }
+  .kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); margin-bottom: 32px; }
+  .kpi { padding: 16px 20px 18px 0; border-right: 1px solid var(--line); }
+  .kpi:last-child { border-right: none; padding-right: 0; }
+  .kpi:not(:first-child) { padding-left: 20px; }
+  .kpi-label { font-size: 11.5px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+  .kpi-val { font-family: var(--font-mono); font-size: 27px; font-weight: 600; color: var(--ink); line-height: 1.2; margin: 4px 0; font-variant-numeric: tabular-nums; }
+  .kpi-val.accent { color: var(--accent); }
+  .kpi-val.warn { color: var(--warn); }
+  .kpi-sub { font-size: 12.5px; color: var(--ink-2); }
+
+  section.block { margin-bottom: 42px; }
+  .sec-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .sec-head h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+  .sec-head p { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-2); max-width: 72ch; }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn { appearance: none; border: 1px solid var(--line-strong); background: #fff; color: var(--ink-2); font-family: var(--font-sans); font-size: 13px; font-weight: 500; padding: 7px 12px; border-radius: 4px; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .chart-frame { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 16px 16px 12px; }
+  .chart-frame svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .legend-row { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--ink-2); margin-bottom: 10px; align-items: center; }
+  .leg-item { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .swatch-line { width: 18px; height: 2px; display: inline-block; }
+
+  .tooltip { position: fixed; pointer-events: none; background: #0f172a; color: #f8fafc; font-size: 12.5px; line-height: 1.45; padding: 9px 12px; border-radius: 4px; box-shadow: 0 8px 24px rgba(15,23,42,0.22); max-width: 280px; z-index: 50; opacity: 0; transition: opacity 0.12s; }
+  .tooltip.show { opacity: 1; }
+  .tooltip strong { display: block; font-weight: 600; margin-bottom: 3px; color: #fff; }
+  .tooltip .mono { font-family: var(--font-mono); font-size: 12px; }
+
+  .two-col { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 28px; align-items: start; }
+  .two-col > div { min-width: 0; }
+  .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.audit { width: 100%; min-width: 500px; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  table.audit th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-3); border-bottom: 2px solid var(--line-strong); padding: 8px 10px 8px 0; font-weight: 600; white-space: normal; vertical-align: bottom; line-height: 1.3; }
+  table.audit th.num, table.audit td.num { text-align: right; padding-right: 0; padding-left: 10px; white-space: nowrap; }
+  table.audit td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); color: var(--ink); }
+  table.audit td.mono { font-family: var(--font-mono); font-size: 13px; }
+  .bar-inline { display: inline-block; height: 7px; background: var(--accent); border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+
+  .method-box { border-top: 2px solid var(--ink); padding-top: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .method-col h3 { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); }
+  .method-col p, .method-col li { font-size: 13.5px; color: var(--ink-2); margin: 0 0 8px; }
+  .method-col ul { padding-left: 18px; margin: 0; }
+  .mono-tag { font-family: var(--font-mono); font-size: 12.5px; background: var(--surface); border: 1px solid var(--line); padding: 1px 5px; border-radius: 3px; color: var(--ink); }
+  footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 12.5px; color: var(--ink-3); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+  footer a { color: var(--accent); }
+
+  @media (max-width: 900px) {
+    .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi { border-right: none; border-bottom: 1px solid var(--line); padding: 12px 0 !important; }
+    .two-col, .method-box { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    table.audit { min-width: 0; font-size: 13px; display: block; }
+    table.audit thead { display: none; }
+    table.audit tbody { display: block; }
+    table.audit tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    table.audit td { display: flex; justify-content: space-between; gap: 8px; border-bottom: none; padding: 2px 0 !important; text-align: right; }
+    table.audit td::before { content: attr(data-rot); color: var(--ink-3); font-size: 12px; text-align: left; font-family: var(--font-sans); }
+    table.audit td.fx { grid-column: 1 / -1; justify-content: flex-start; text-align: left; font-weight: 700; font-size: 14px; padding-bottom: 4px !important; }
+    table.audit td.num { white-space: normal; }
+    table.audit td:nth-child(2), table.audit td:nth-child(3) { grid-column: span 1; }
+    table.audit td:nth-child(n+4) { grid-column: 1 / -1; }
+    table.audit th { white-space: normal; font-size: 11px; letter-spacing: 0.02em; padding: 6px 0 6px 6px; vertical-align: bottom; line-height: 1.25; }
+    table.audit th.num, table.audit td.num { padding-left: 6px; }
+    table.audit td { padding: 7px 0 7px 6px; }
+    table.audit td:first-child, table.audit th:first-child { padding-left: 0; }
+    table.audit td.mono { font-size: 11.5px; }
+    table.audit .bar-inline { display: none; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 0 14px 48px; }
+    .kpi-strip { grid-template-columns: 1fr; }
+    .kpi-val { font-size: 24px; }
+    .chart-frame { padding: 12px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="mast">
+    <div class="eyebrow">Banco Central do Brasil · Ranking de Reclamações · 2024 T3 a 2026 T3</div>
+    <h1>Por que o ranking do Banco Central exagera a diferença entre bancos grandes e pequenos</h1>
+    <p class="lead">
+      Fora do Top 15, o Banco Central só publica o índice de uma instituição quando ela teve 30 ou mais reclamações procedentes no trimestre.
+      Assim, as instituições menores só entram no ranking quando o índice está alto, e a diferença para os bancos grandes parece maior do que é.
+      Abaixo de 100 mil clientes o índice segue alto e instável, e o CSV do Banco Central só lista quem teve reclamação no trimestre.
+    </p>
+  </header>
+
+  <div class="kpi-strip" id="kpis"></div>
+
+  <section class="block" aria-labelledby="h-funil">
+    <div class="sec-head">
+      <div>
+        <h2 id="h-funil">Gráfico de funil por porte: dispersão esperada vs corte de publicação</h2>
+        <p>Cada ponto é a mediana por instituição (escala logarítmica de clientes). As faixas tracejadas indicam os limites de referência Poisson (95% e 99,8%) em torno da taxa agregada do sistema (43,61 procedentes extrapoladas por milhão de clientes).</p>
+      </div>
+      <div class="controls" role="group" aria-label="Filtro de escopo do gráfico de funil">
+        <button class="btn" data-scope="completa" aria-pressed="true">Com clientes informados (425)</button>
+        <button class="btn" data-scope="publicado" aria-pressed="false">Só publicados (140)</button>
+        <button class="btn" data-scope="top15" aria-pressed="false">Só Top 15</button>
+      </div>
+    </div>
+    <div class="chart-frame">
+      <div class="legend-row">
+        <span class="leg-item"><span class="swatch" style="background:#0f4c5c"></span>Top 15</span>
+        <span class="leg-item"><span class="swatch" style="background:#c2410c"></span>Demais publicados (&ge;30 obs.)</span>
+        <span class="leg-item"><span class="swatch" style="background:#94a3b8"></span>Demais sem índice (&lt;30 obs.)</span>
+        <span class="leg-item"><span style="color:#c2410c;font-weight:700">▲</span>Acima de 600/M</span>
+        <span class="leg-item"><span class="swatch-line" style="border-top:2px dashed #0f4c5c"></span>Limite 99,8%</span>
+        <span class="leg-item"><span class="swatch-line" style="border-top:2px solid #0f172a"></span>Taxa global (43,61/M)</span>
+      </div>
+      <div id="funil-svg"></div>
+      <p id="funil-nota" style="margin:8px 0 0;font-size:12px;color:var(--ink-3);"></p>
+    </div>
+  </section>
+
+  <section class="block two-col">
+    <div>
+      <div class="sec-head">
+        <div>
+          <h2>Efeito do corte de 30 procedentes por faixa de porte</h2>
+          <p>Nas faixas menores, apenas os casos extremos atingem o corte oficial. Entre todos os registros com clientes informados, acima de 100 mil clientes a mediana fica entre 30 e 34 pontos.</p>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table class="audit" id="tbl-faixas"></table>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-head">
+        <div>
+          <h2>Concentração de volume no trimestre mais recente (2026 T3)</h2>
+          <p>Participação das 10 maiores instituições em reclamações procedentes extrapoladas (total de 181 instituições no trimestre). Fonte: Banco Central do Brasil, Ranking de Reclamações, 2026 T3.</p>
+        </div>
+      </div>
+      <div class="chart-frame" style="padding:14px;">
+        <div id="pareto-svg"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" aria-labelledby="h-metodo">
+    <div class="sec-head">
+      <div>
+        <h2 id="h-metodo">Método, modelos de contagem e sensibilidade</h2>
+        <p>Detalhamento estatístico e regras da Nota Técnica do Banco Central (v1.0, 30/07/2024).</p>
+      </div>
+    </div>
+    <div class="method-box" id="metodo-grid"></div>
+  </section>
+
+  <footer>
+    <span>Fonte: Banco Central do Brasil (Ranking de Reclamações, 2024 T3 a 2026 T3) e <a href="https://www.bcb.gov.br/content/meubc/Documents/nota-tecnica-reclamacoes-24.pdf" target="_blank" rel="noopener">Nota Técnica v1.0 (30/07/2024)</a>.</span>
+    <span>Wdenildo Júnior · SQL (DuckDB) + Python (SciPy / Statsmodels)</span>
+  </footer>
+</div>
+
+<div class="tooltip" id="tip" role="status" aria-live="polite"></div>
+<script src="dados.js"></script>
+<script>
+(function() {
+  const D = window.DADOS_BCB;
+  const fmtInt = n => Number(n).toLocaleString('pt-BR');
+  const fmtDec = (n, d=2) => {
+    if (n === null || n === undefined || Number.isNaN(Number(n))) return 'n/d';
+    const v = Number(n), f = 10 ** d;
+    // arredondamento meio-para-cima, corrigindo ruído de ponto flutuante (ex.: 73,385 gravado como 73,38499999999999)
+    const r = Math.sign(v) * Math.round(Number((Math.abs(v) * f + 1e-7).toFixed(6))) / f;
+    return r.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  };
+  const tip = document.getElementById('tip');
+
+  function shortBank(name) {
+    const map = {
+      'BRADESCO': 'Bradesco', 'ITAU': 'Itaú', 'CAIXA ECONÔMICA FEDERAL': 'Caixa',
+      'CAIXA ECONOMICA FEDERAL': 'Caixa', 'PICPAY BANK': 'PicPay', 'BB': 'Banco do Brasil',
+      'MERCADO PAGO IP': 'Mercado Pago', 'SANTANDER': 'Santander', 'BRB': 'BRB',
+      'MERCANTIL DO BRASIL': 'Mercantil', 'BANCO C6': 'C6 Bank', 'NUBANK': 'Nubank',
+      'INTER': 'Inter', 'PAGBANK': 'PagBank', 'BTG PACTUAL': 'BTG Pactual', 'PAN': 'Banco Pan'
+    };
+    const clean = name.replace(/\s*\(conglomerado\)/gi, '').replace(/\s+S\.?A\.?/gi, '').trim().toUpperCase();
+    for (const [k, v] of Object.entries(map)) {
+      if (clean === k || clean.startsWith(k + ' ')) return v;
+    }
+    return name.replace(/\s*\(conglomerado\)/gi, '').trim().slice(0, 18);
+  }
+
+  function showTip(ev, html) {
+    tip.innerHTML = html;
+    tip.classList.add('show');
+    const x = (ev.clientX || 120) + 14, y = (ev.clientY || 120) + 14;
+    tip.style.left = Math.max(10, Math.min(x, window.innerWidth - tip.offsetWidth - 12)) + 'px';
+    tip.style.top = Math.max(10, Math.min(y, window.innerHeight - tip.offsetHeight - 12)) + 'px';
+  }
+  function hideTip() { tip.classList.remove('show'); }
+
+  const te0 = D.testes_estatisticos.comparacao_top15_vs_demais;
+  const vg = D.visao_geral, sens = D.sensibilidade_base_completa, diag = D.diagnostico_selecao_corte, nb = D.modelos_contagem_nb;
+  const kpis = [
+    { label: 'Base analisada (9 trimestres)', val: fmtInt(vg.total_registros_fato), sub: fmtInt(vg.total_respondidas) + ' respondidas · ' + fmtInt(vg.total_extrapoladas) + ' extrapoladas', cls: '' },
+    { label: 'Sem índice publicado (<30 obs.)', val: fmtInt(diag.registros_sem_indice_total), sub: fmtInt(diag.sem_indice_zero_extrapoladas) + ' com zero extrapoladas · med. ' + fmtDec(diag.mediana_indice_recalculado_sem_indice), cls: 'warn' },
+    { label: 'Top 15 vs Demais (com clientes informados)', val: fmtDec(sens.comparacao_top15_vs_demais.mediana_a) + ' vs ' + fmtDec(sens.comparacao_top15_vs_demais.mediana_b), sub: 'Medianas próximas; no ranking publicado era ' + fmtDec(te0.mediana_a) + ' vs ' + fmtDec(te0.mediana_b), cls: 'accent' },
+    { label: 'Taxa agregada (> 10 M vs 100k-1M)', val: '33,7 vs 93,7', sub: 'Cai nas maiores bases; abaixo de 100k segue instável', cls: '' },
+  ];
+  document.getElementById('kpis').innerHTML = kpis.map(k =>
+    '<div class="kpi"><div class="kpi-label">' + k.label + '</div><div class="kpi-val ' + k.cls + '">' + k.val + '</div><div class="kpi-sub">' + k.sub + '</div></div>'
+  ).join('');
+
+  const params = new URLSearchParams(window.location.search);
+  let activeScope = ['completa', 'publicado', 'top15'].includes(params.get('escopo')) ? params.get('escopo') : 'completa';
+
+  function renderFunil(scope) {
+    activeScope = scope;
+    document.querySelectorAll('.btn[data-scope]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scope === scope ? 'true' : 'false'));
+    const url = new URL(window.location.href);
+    url.searchParams.set('escopo', scope);
+    try { history.replaceState(null, '', url.toString()); } catch (e) {}
+
+    const isMob = window.innerWidth < 600;
+    const ptsAll = D.funil_porte.pontos_instituicoes;
+    const pts = ptsAll.filter(p => scope === 'publicado' ? p.tem_indice_publicado : (scope === 'top15' ? p.categoria_grupo === 'Top 15' : true));
+    const nAbove = pts.filter(p => p.indice_mediano > 600).length;
+
+    const W = isMob ? 344 : 1080, H = isMob ? 344 : 440;
+    const ml = isMob ? 42 : 62, mr = isMob ? 12 : 24, mt = isMob ? 58 : 54, mb = isMob ? 42 : 48;
+    const iw = W - ml - mr, ih = H - mt - mb;
+    const minLog = 3, maxLog = 8.3, maxY = 600;
+    const sx = cli => ml + ((Math.max(minLog, Math.min(maxLog, Math.log10(Math.max(1, cli)))) - minLog) / (maxLog - minLog)) * iw;
+    const sy = v => mt + ih - (Math.min(maxY, Math.max(0, v)) / maxY) * ih;
+
+    let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Gráfico de funil de reclamações por porte da instituição">';
+    const yTicks = isMob ? [0, 200, 400, 600] : [0, 100, 200, 300, 400, 500, 600];
+    yTicks.forEach(y => {
+      const yy = sy(y);
+      svg += '<line x1="' + ml + '" y1="' + yy + '" x2="' + (W - mr) + '" y2="' + yy + '" stroke="#e2e8f0" stroke-width="1"/>';
+      svg += '<text x="' + (ml - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="11.5" font-family="IBM Plex Mono, monospace" fill="#64748b">' + (y === 600 ? '600+' : y) + '</text>';
+    });
+    const xTicks = isMob ? [[1e3,'1k'],[1e5,'100k'],[1e7,'10M'],[1e8,'100M']] : [[1e3,'1 mil'],[1e4,'10 mil'],[1e5,'100 mil'],[1e6,'1 M'],[1e7,'10 M'],[1e8,'100 M']];
+    xTicks.forEach(([v, lbl]) => {
+      const xx = sx(v);
+      svg += '<line x1="' + xx + '" y1="' + mt + '" x2="' + xx + '" y2="' + (mt + ih) + '" stroke="#e2e8f0" stroke-width="1"/>';
+      svg += '<text x="' + xx + '" y="' + (H - 18) + '" text-anchor="middle" font-size="11.5" font-family="IBM Plex Mono, monospace" fill="#64748b">' + lbl + '</text>';
+    });
+    svg += '<text x="' + (ml + iw / 2) + '" y="' + (H - 2) + '" text-anchor="middle" font-size="12" fill="#334155" font-weight="500">Base de clientes (escala log)</text>';
+    if (!isMob) svg += '<text x="16" y="' + (mt + ih / 2) + '" text-anchor="middle" font-size="12" fill="#334155" font-weight="500" transform="rotate(-90 16 ' + (mt + ih / 2) + ')">Índice (procedentes / milhão)</text>';
+
+    const curvas = D.funil_porte.curvas_limite.filter(c => c.clientes >= 1000);
+    const poly998 = curvas.map(c => sx(c.clientes).toFixed(1) + ',' + sy(c.ic998_sup).toFixed(1)).join(' ') + ' ' +
+      curvas.slice().reverse().map(c => sx(c.clientes).toFixed(1) + ',' + sy(c.ic998_inf).toFixed(1)).join(' ');
+    const poly95 = curvas.map(c => sx(c.clientes).toFixed(1) + ',' + sy(c.ic95_sup).toFixed(1)).join(' ') + ' ' +
+      curvas.slice().reverse().map(c => sx(c.clientes).toFixed(1) + ',' + sy(c.ic95_inf).toFixed(1)).join(' ');
+    svg += '<polygon points="' + poly998 + '" fill="#0f4c5c" fill-opacity="0.06"/>';
+    svg += '<polygon points="' + poly95 + '" fill="#0f4c5c" fill-opacity="0.10"/>';
+    svg += '<path d="M ' + curvas.map(c => sx(c.clientes).toFixed(1) + ' ' + sy(c.ic998_sup).toFixed(1)).join(' L ') + '" fill="none" stroke="#0f4c5c" stroke-width="1.5" stroke-dasharray="5 4"/>';
+
+    const yGlob = sy(D.funil_porte.taxa_global_por_milhao);
+    svg += '<line x1="' + ml + '" y1="' + yGlob + '" x2="' + (W - mr) + '" y2="' + yGlob + '" stroke="#0f172a" stroke-width="1.5"/>';
+    // Selo acima da área de plotagem, numa faixa própria: não cobre pontos nem triângulos
+    const lx = W - mr - 142, ly = 4;
+    svg += '<rect x="' + lx + '" y="' + ly + '" width="138" height="22" rx="3" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>';
+    svg += '<text x="' + (lx + 69) + '" y="' + (ly + 15) + '" text-anchor="middle" font-size="11" font-family="IBM Plex Mono, monospace" fill="#0f172a" font-weight="600">Taxa global: ' + fmtDec(D.funil_porte.taxa_global_por_milhao) + '/M</text>';
+
+    pts.forEach((p, idx) => {
+      const cx = sx(p.clientes_mediano);
+      const color = p.categoria_grupo === 'Top 15' ? '#0f4c5c' : (p.tem_indice_publicado ? '#c2410c' : '#94a3b8');
+      if (p.indice_mediano > 600) {
+        const cy = mt + 3;
+        const ptsTri = cx.toFixed(1) + ',' + (cy - 5) + ' ' + (cx - 4.5).toFixed(1) + ',' + (cy + 4) + ' ' + (cx + 4.5).toFixed(1) + ',' + (cy + 4);
+        svg += '<polygon class="fp-pt" tabindex="0" data-idx="' + idx + '" points="' + ptsTri + '" fill="' + color + '" stroke="#fff" stroke-width="0.8" style="cursor:pointer"/>';
+      } else {
+        const cy = sy(p.indice_mediano);
+        const r = p.categoria_grupo === 'Top 15' ? (isMob ? 4.5 : 5.5) : (p.tem_indice_publicado ? (isMob ? 3.5 : 4.2) : (isMob ? 2.6 : 3.2));
+        svg += '<circle class="fp-pt" tabindex="0" data-idx="' + idx + '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + r + '" fill="' + color + '" fill-opacity="' + (p.tem_indice_publicado ? 0.85 : 0.55) + '" stroke="#fff" stroke-width="0.8" style="cursor:pointer"/>';
+      }
+    });
+    svg += '</svg>';
+    const host = document.getElementById('funil-svg');
+    host.innerHTML = svg;
+    document.getElementById('funil-nota').textContent =
+      nAbove + ' instituições neste filtro superam 600 pontos e aparecem marcadas com ▲ no topo do gráfico. Instituições com menos de 10 mil clientes (ex.: 147 clientes) aparecem anonimizadas. Passe o mouse ou toque em um ponto para detalhes.';
+
+    host.querySelectorAll('.fp-pt').forEach(el => {
+      const p = pts[Number(el.dataset.idx)];
+      const html = '<strong>' + p.instituicao_canonica + '</strong>' +
+        '<div class="mono">Índice mediano: ' + fmtDec(p.indice_mediano) + ' / milhão</div>' +
+        '<div class="mono">Clientes (med.): ' + fmtInt(p.clientes_mediano) + '</div>' +
+        '<div>Grupo: ' + p.categoria_grupo + ' · ' + (p.tem_indice_publicado ? 'Com índice publicado' : 'Sem índice (<30 obs.)') + '</div>';
+      el.addEventListener('mouseenter', ev => showTip(ev, html));
+      el.addEventListener('mousemove', ev => showTip(ev, html));
+      el.addEventListener('mouseleave', hideTip);
+      el.addEventListener('focus', ev => showTip(ev, html));
+      el.addEventListener('blur', hideTip);
+      el.addEventListener('click', ev => showTip(ev, html));
+    });
+  }
+
+  function renderPareto() {
+    const isMob = window.innerWidth < 600;
+    const par = D.pareto_ultimo_trimestre.slice(0, 10);
+    const maxExt = Math.max(...par.map(x => x.extrapoladas));
+    const pW = isMob ? 336 : 460, pml = isMob ? 108 : 126, pmr = 48, pmt = 8, rowH = 28;
+    const pH = pmt + par.length * rowH + 24;
+    let pSvg = '<svg viewBox="0 0 ' + pW + ' ' + pH + '" role="img" aria-label="Pareto das 10 instituições com maior volume de reclamações em 2026 T3">';
+    par.forEach((r, i) => {
+      const y = pmt + i * rowH;
+      const bw = (r.extrapoladas / maxExt) * (pW - pml - pmr);
+      pSvg += '<text x="' + (pml - 8) + '" y="' + (y + 15) + '" text-anchor="end" font-size="12" fill="#334155">' + shortBank(r.instituicao_canonica) + '</text>';
+      pSvg += '<rect x="' + pml + '" y="' + (y + 4) + '" width="' + bw.toFixed(1) + '" height="15" rx="2" fill="' + (i < 5 ? '#0f4c5c' : '#64748b') + '"/>';
+      pSvg += '<text x="' + (pml + bw + 6) + '" y="' + (y + 15) + '" font-size="11.5" font-family="IBM Plex Mono, monospace" fill="#0f172a">' + fmtDec(r.pct_reclamacoes * 100, 1) + '%</text>';
+    });
+    pSvg += '<text x="' + (isMob ? 0 : pml) + '" y="' + (pH - 4) + '" font-size="11.5" font-weight="600" fill="#0f4c5c">Top 10 concentram ' + fmtDec(par[9].pct_reclamacoes_acum * 100, 1) + '% das procedentes extrapoladas</text>';
+    pSvg += '</svg>';
+    document.getElementById('pareto-svg').innerHTML = pSvg;
+  }
+
+  document.querySelectorAll('.btn[data-scope]').forEach(b => b.addEventListener('click', () => renderFunil(b.dataset.scope)));
+  renderFunil(activeScope);
+  renderPareto();
+  window.addEventListener('resize', () => { renderFunil(activeScope); renderPareto(); });
+
+  const faixas = diag.faixas_porte;
+  document.getElementById('tbl-faixas').innerHTML =
+    '<thead><tr><th scope="col">Faixa de clientes</th><th scope="col" class="num">Registros</th><th scope="col" class="num">% publicado</th><th scope="col" class="num">Mediana,<br>clientes informados</th><th scope="col" class="num">Mediana,<br>ranking publicado</th><th scope="col" class="num">Taxa agregada</th></tr></thead><tbody>' +
+    faixas.map(f =>
+      '<tr><td class="fx">' + f.faixa + '</td>' +
+      '<td class="num mono" data-rot="Registros">' + fmtInt(f.n_registros_total) + '</td>' +
+      '<td class="num mono" data-rot="% publicado"><span class="bar-inline" style="width:' + Math.max(3, Math.round(f.pct_publicados * 0.45)) + 'px"></span>' + fmtDec(f.pct_publicados, 1) + '%</td>' +
+      '<td class="num mono" data-rot="Mediana, clientes informados" style="font-weight:600;color:#0f4c5c">' + fmtDec(f.mediana_base_completa) + '</td>' +
+      '<td class="num mono" data-rot="Mediana, ranking publicado" style="color:#c2410c">' + fmtDec(f.mediana_publicados) + '</td>' +
+      '<td class="num mono" data-rot="Taxa agregada">' + fmtDec(f.taxa_agregada_por_milhao) + '</td></tr>'
+    ).join('') + '</tbody>';
+
+  const te = D.testes_estatisticos;
+  document.getElementById('metodo-grid').innerHTML = [
+    '<div class="method-col"><h3>1. Modelo Binomial Negativa</h3>' +
+      '<p>Modela a contagem diretamente em função de <span class="mono-tag">log(clientes)</span> com erro padrão agrupado por instituição e testa <span class="mono-tag">H0: β = 1</span>:</p>' +
+      '<ul>' +
+        '<li><strong>Todos com clientes informados (extrap., n=1.652):</strong> β = ' + fmtDec(nb.base_completa_extrapoladas.beta_log_clientes, 3) + ' (IC 95%: ' + fmtDec(nb.base_completa_extrapoladas.ic95_inf, 3) + ' a ' + fmtDec(nb.base_completa_extrapoladas.ic95_sup, 3) + ').</li>' +
+        '<li><strong>Todos com clientes informados (observadas):</strong> β = ' + fmtDec(nb.base_completa_observadas.beta_log_clientes, 3) + ' (EEP é estimativa amostral, não contagem pura).</li>' +
+        '<li><strong>Acima de 100 mil clientes (n=1.036):</strong> β = ' + fmtDec(nb.base_100k_extrapoladas.beta_log_clientes, 3) + ' (p = 0,0032 contra 1). No recorte publicado (β = 0,324), o corte de 30 trunca a contagem e enviesa β para baixo.</li>' +
+      '</ul></div>',
+    '<div class="method-col"><h3>2. Sensibilidade e Não-Paramétricos</h3>' +
+      '<p>No recorte publicado (n = 140), Spearman dá <span class="mono-tag">ρ = ' + fmtDec(te.correlacoes_spearman.log_clientes_vs_indice.rho, 3) + '</span> e Top 15 vs Demais dá <span class="mono-tag">Cliff = ' + fmtDec(te.comparacao_top15_vs_demais.cliff_delta, 3) + '</span> (p = 0,00029).</p>' +
+      '<p>Entre todos os registros com clientes informados (n = 425), Spearman cai para <span class="mono-tag">ρ = ' + fmtDec(sens.spearman_log_clientes_vs_indice.rho, 3) + '</span> (p = 0,144) e Mann-Whitney vai a <span class="mono-tag">p = 0,566</span>.</p>' +
+      '<p>Perfil de carteira (SCR): Kruskal-Wallis <span class="mono-tag">H = ' + fmtDec(te.kruskal_wallis_perfis.h_stat, 2) + '</span> (p = 0,063); contraste após Holm <span class="mono-tag">p = 0,092</span>.</p></div>',
+    '<div class="method-col"><h3>3. Regra Oficial e Limites</h3>' +
+      '<p><strong>Nota Técnica BCB v1.0 (30/07/2024):</strong> EEP = <span class="mono-tag">p × N</span> sobre amostragem aleatória simples binomial (p = 0,5). Em Demais, o corte de 30 vale nas procedentes observadas (97 registros passam de 30 após extrapolação mas ficam sem índice; os 2 registros com índice 0,0 são Top 15).</p>' +
+      '<p><strong>Analisadas &gt; respondidas (55 registros):</strong> carry-over entre trimestres documentado na p. 8, nota de rodapé 5.</p></div>'
+  ].join('');
+})();
+</script>
+</body>
+</html>

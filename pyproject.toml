@@ -1,0 +1,46 @@
+[project]
+name = "reclamacoes-bcb"
+version = "0.1.0"
+description = "SQL analítico, modelagem dimensional em DuckDB e análise estatística do Ranking de Reclamações de Instituições Financeiras do Banco Central do Brasil."
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Wdenildo Júnior" }]
+dependencies = [
+    "duckdb==1.2.1",
+    "numpy==2.2.4",
+    "pandas==2.2.3",
+    "scipy==1.15.2",
+    "statsmodels>=0.15.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==8.3.5",
+    "ruff==0.11.2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/reclamacoes_bcb"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "gold: testes que dependem da base real baixada do BCB (pulam quando ausente)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["data", ".venv", "site"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "N", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003", "N818"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["reclamacoes_bcb"]
