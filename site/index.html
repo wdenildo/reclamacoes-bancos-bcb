@@ -134,7 +134,7 @@
       <div class="controls" role="group" aria-label="Filtro de escopo do gráfico de funil">
         <button class="btn" data-scope="completa" aria-pressed="true">Com clientes informados (425)</button>
         <button class="btn" data-scope="publicado" aria-pressed="false">Só publicados (140)</button>
-        <button class="btn" data-scope="top15" aria-pressed="false">Só Top 15</button>
+        <button class="btn" data-scope="top15" aria-pressed="false" id="btn-top15">Só Top 15</button>
       </div>
     </div>
     <div class="chart-frame">
@@ -240,6 +240,9 @@
     { label: 'Top 15 vs Demais (com clientes informados)', val: fmtDec(sens.comparacao_top15_vs_demais.mediana_a) + ' vs ' + fmtDec(sens.comparacao_top15_vs_demais.mediana_b), sub: 'Medianas próximas; no ranking publicado era ' + fmtDec(te0.mediana_a) + ' vs ' + fmtDec(te0.mediana_b), cls: 'accent' },
     { label: 'Taxa agregada (> 10 M vs 100k-1M)', val: '33,7 vs 93,7', sub: 'Cai nas maiores bases; abaixo de 100k segue instável', cls: '' },
   ];
+  const nTop15 = D.funil_porte.pontos_instituicoes.filter(p => p.categoria_grupo === 'Top 15').length;
+  document.getElementById('btn-top15').textContent = 'Só Top 15 (' + nTop15 + ')';
+
   document.getElementById('kpis').innerHTML = kpis.map(k =>
     '<div class="kpi"><div class="kpi-label">' + k.label + '</div><div class="kpi-val ' + k.cls + '">' + k.val + '</div><div class="kpi-sub">' + k.sub + '</div></div>'
   ).join('');
@@ -379,9 +382,10 @@
       '</ul></div>',
     '<div class="method-col"><h3>2. Sensibilidade e Não-Paramétricos</h3>' +
       '<p>No recorte publicado (n = 140), Spearman dá <span class="mono-tag">ρ = ' + fmtDec(te.correlacoes_spearman.log_clientes_vs_indice.rho, 3) + '</span> e Top 15 vs Demais dá <span class="mono-tag">Cliff = ' + fmtDec(te.comparacao_top15_vs_demais.cliff_delta, 3) + '</span> (p = 0,00029).</p>' +
-      '<p>Entre todos os registros com clientes informados (n = 425), Spearman cai para <span class="mono-tag">ρ = ' + fmtDec(sens.spearman_log_clientes_vs_indice.rho, 3) + '</span> (p = 0,144) e Mann-Whitney vai a <span class="mono-tag">p = 0,566</span>.</p>' +
-      '<p>Perfil de carteira (SCR): Kruskal-Wallis <span class="mono-tag">H = ' + fmtDec(te.kruskal_wallis_perfis.h_stat, 2) + '</span> (p = 0,063); contraste após Holm <span class="mono-tag">p = 0,092</span>.</p></div>',
+      '<p>Entre todos os registros com clientes informados (n = 425), Spearman cai para <span class="mono-tag">ρ = ' + fmtDec(sens.spearman_log_clientes_vs_indice.rho, 3) + '</span> (p = 0,144) e Mann-Whitney vai a <span class="mono-tag">p = ' + fmtDec(sens.comparacao_top15_vs_demais.p_valor, 3) + '</span> (Top 15: n = ' + sens.comparacao_top15_vs_demais.n_a + '; Demais: n = ' + sens.comparacao_top15_vs_demais.n_b + ').</p>' +
+      '<p>Perfil de carteira (SCR): Kruskal-Wallis <span class="mono-tag">H = ' + fmtDec(te.kruskal_wallis_perfis.h_stat, 2) + '</span> (p = ' + fmtDec(te.kruskal_wallis_perfis.p_valor, 3) + '); contraste após Holm <span class="mono-tag">p = ' + fmtDec(Math.min(...te.comparacoes_pareadas_perfis.map(c => c.p_valor_holm)), 3) + '</span>.</p></div>',
     '<div class="method-col"><h3>3. Regra Oficial e Limites</h3>' +
+      '<p><strong>Grupo da instituição:</strong> cada instituição entra como Top 15 ou Demais pela categoria em que aparece mais vezes somando todos os seus trimestres. O mesmo critério vale no recorte publicado e entre todos com clientes informados.</p>' +
       '<p><strong>Nota Técnica BCB v1.0 (30/07/2024):</strong> EEP = <span class="mono-tag">p × N</span> sobre amostragem aleatória simples binomial (p = 0,5). Em Demais, o corte de 30 vale nas procedentes observadas (97 registros passam de 30 após extrapolação mas ficam sem índice; os 2 registros com índice 0,0 são Top 15).</p>' +
       '<p><strong>Analisadas &gt; respondidas (55 registros):</strong> carry-over entre trimestres documentado na p. 8, nota de rodapé 5.</p></div>'
   ].join('');

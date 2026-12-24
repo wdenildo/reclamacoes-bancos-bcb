@@ -12,7 +12,7 @@ Sou Wdenildo Júnior, analista de dados no Recife. Este projeto analisa nove tri
 
 No recorte oficial com índice publicado (**592 registros**, 140 instituições), as demais instituições parecem muito piores que o Top 15 (mediana de **73,39** contra **31,33**). Isso acontece em grande parte porque o BCB só publica o índice de Demais quando a instituição atinge **30 ou mais procedentes observadas** no trimestre, deixando de fora **1.101 registros** (incluindo 292 com zero procedentes extrapoladas e 97 que passam de 30 após extrapolação, mas têm até 29 observadas). Os únicos 2 registros com índice publicado e zero procedentes pertencem ao Top 15.
 
-Quando incluímos **todos os 1.652 registros com clientes informados** (425 instituições), a diferença de medianas entre Top 15 (**32,87**) e Demais (**33,37**) some, mas a leitura real aparece em camadas:
+Quando incluímos **todos os 1.652 registros com clientes informados** (425 instituições), as medianas de Top 15 (**31,33**) e Demais (**33,75**) ficam próximas, mas a leitura real aparece em camadas:
 
 - **Acima de 100 mil clientes:** as medianas ficam parecidas em todas as faixas (**30,09 a 34,27**), porém a taxa agregada (total de procedentes dividido pelo total de clientes) cai nas maiores bases (**93,72** em 100 mil a 1 M; **88,86** em 1 M a 10 M; **33,68** acima de 10 M).
 - **Abaixo de 100 mil clientes:** o índice segue alto e muito instável (mediana de **442,48** abaixo de 10 mil clientes e **98,86** entre 10 mil e 100 mil). Um registro com 147 clientes e algumas dezenas de procedentes salta para milhares de pontos por efeito de denominador pequeno.
@@ -47,9 +47,11 @@ Toda a modelagem segue a [Nota Técnica do Ranking de Reclamações do BCB (v1.0
 ## Método estatístico, modelos de contagem e sensibilidade
 
 1. **Testes não-paramétricos (recorte publicado vs todos com clientes informados):**
+   - **Critério de grupo:** cada instituição entra como Top 15 ou Demais pela categoria em que aparece mais vezes somando todos os seus trimestres; se houver empate, vale a primeira em ordem alfabética. O mesmo critério vale nos dois recortes.
+   - **Perfil de carteira da instituição:** o perfil mais frequente nos trimestres considerados; em empate, vale o primeiro em ordem alfabética. A mesma regra vale na view SQL `vw_piora_estrutural`, que antes usava `ANY_VALUE` e podia mudar de resultado entre execuções.
    - No recorte publicado (`n = 140` instituições): Top 15 (mediana **31,33**, `n = 22`) vs Demais (**73,39**, `n = 118`): Mann-Whitney `p = 0,00029`, Cliff's delta = **-0,488**; Spearman `log10(clientes)` vs índice = **-0,627** (`p = 1,15e-16`).
-   - Em **todos os registros com clientes informados** (`n = 1.652`, 425 instituições): Top 15 (**32,87**, `n = 26`) vs Demais (**33,37**, `n = 399`): diferença de **-0,49 ponto** (Mann-Whitney `p = 0,566`; Cliff's delta = **-0,067**, desprezível); Spearman cai para **-0,071** (`p = 0,144`).
-   - Perfil de carteira (exposição a crédito via SCR no recorte publicado): crédito intensivo (**77,28**, `n = 58`), carteira mista (**57,51**, `n = 22`) e contas/pagamentos (**36,14**, `n = 60`). Kruskal-Wallis global `H = 5,52` (`p = 0,063`) e contraste após correção de Holm-Bonferroni `p_Holm = 0,092` (não passa do limiar de 5%).
+   - Em **todos os registros com clientes informados** (`n = 1.652`, 425 instituições): Top 15 (**31,33**, `n = 22`) vs Demais (**33,75**, `n = 403`): diferença de **-2,42 pontos** (Mann-Whitney `p = 0,442`; Cliff's delta = **-0,097**, desprezível); Spearman cai para **-0,071** (`p = 0,144`).
+   - Perfil de carteira (exposição a crédito via SCR no recorte publicado): crédito intensivo (**76,59**, `n = 57`), carteira mista (**57,51**, `n = 22`) e contas/pagamentos (**36,82**, `n = 61`). Kruskal-Wallis global `H = 4,30` (`p = 0,116`) e contraste após correção de Holm-Bonferroni `p_Holm = 0,176` (não passa do limiar de 5%).
 2. **Modelo de contagem Binomial Negativa (erro padrão agrupado por instituição):**
    - Correlacionar o índice (`procedentes / clientes`) com `clientes` gera acoplamento mecânico negativo pelo denominador comum. Modelar a contagem diretamente em função de `log(clientes)` com erro agrupado por instituição (tratando trimestres repetidos) testa diretamente se a elasticidade `beta` difere de 1 (proporcionalidade constante).
    - **Por que `beta` varia tanto entre recortes:**

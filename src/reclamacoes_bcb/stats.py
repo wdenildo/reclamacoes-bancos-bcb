@@ -39,6 +39,29 @@ def _sanitizar_json(obj: object) -> object:
     return obj
 
 
+def moda_com_desempate(valores: pd.Series) -> str:
+    """Valor mais frequente; em empate, o primeiro em ordem alfabética.
+
+    Desempate fixo e documentado, igual ao usado nas views SQL: o resultado não
+    depende da ordem das linhas nem do número de threads do DuckDB.
+    """
+    contagem = valores.dropna().astype(str).value_counts()
+    if contagem.empty:
+        return ""
+    maior = int(contagem.max())
+    return sorted(str(v) for v in contagem[contagem == maior].index)[0]
+
+
+def grupo_por_instituicao(df: pd.DataFrame) -> pd.Series:
+    """Grupo (Top 15 ou Demais) de cada instituição, calculado uma única vez.
+
+    Critério único para o recorte publicado e para a base com clientes informados:
+    a categoria mais frequente entre todos os registros da instituição (com ou sem
+    índice publicado). Em empate, vale a primeira categoria em ordem alfabética.
+    """
+    return df.groupby("instituicao_sk")["categoria_grupo"].agg(moda_com_desempate)
+
+
 def cliff_delta(x: np.ndarray, y: np.ndarray) -> tuple[float, str]:
     """Calcula o tamanho de efeito Cliff's delta e a magnitude (Romano et al., 2006)."""
     arr_x = np.asarray(x, dtype=float)
@@ -269,8 +292,6 @@ def analisar_estatisticas(
             SELECT
                 instituicao_sk,
                 instituicao_canonica,
-                MODE(categoria_grupo) AS categoria_grupo,
-                MODE(perfil_carteira) AS perfil_carteira,
                 COUNT(*) AS trimestres_com_indice,
                 MEDIAN(indice_oficial) AS indice_mediano,
                 MEDIAN(razao_scr_clientes) AS razao_scr_mediana,
@@ -279,7 +300,7 @@ def analisar_estatisticas(
                 SUM(reclamacoes_procedentes_extrapoladas) AS total_extrapoladas
             FROM base
             GROUP BY instituicao_sk, instituicao_canonica
-            ORDER BY indice_mediano DESC
+            ORDER BY indice_mediano DESC, instituicao_sk ASC
             """
         ).df()
 
@@ -337,7 +358,7 @@ def analisar_estatisticas(
                 ROUND(taxa_procedencia, 4) AS taxa_procedencia
             FROM vw_ranking_historico
             WHERE periodo_codigo = ? AND clientes_total >= 10000
-            ORDER BY indice_oficial DESC
+            ORDER BY indice_oficial DESC, instituicao_canonica ASC
             LIMIT 15
             """,
             [ultimo_periodo],
@@ -357,7 +378,7 @@ def analisar_estatisticas(
                 ROUND(taxa_procedencia, 4) AS taxa_procedencia
             FROM vw_ranking_historico
             WHERE periodo_codigo = ? AND categoria_grupo = 'Top 15'
-            ORDER BY indice_oficial DESC
+            ORDER BY indice_oficial DESC, instituicao_canonica ASC
             """,
             [ultimo_periodo],
         ).df().to_dict(orient="records")
@@ -404,12 +425,21 @@ def analisar_estatisticas(
                   GROUP BY d.instituicao_canonica
                   HAVING MEDIAN(f.clientes_total) >= 10000
               )
-            ORDER BY indice_mediano_historico DESC
+            ORDER BY indice_mediano_historico DESC, instituicao_canonica ASC
             LIMIT 15
             """
         ).df().to_dict(orient="records")
     finally:
         con.close()
+
+    # Critério único de grupo: categoria mais frequente da instituição em todos os registros
+    grupos_inst = grupo_por_instituicao(df_full)
+    df_inst["categoria_grupo"] = df_inst["instituicao_sk"].map(grupos_inst)
+    df_inst["perfil_carteira"] = df_inst["instituicao_sk"].map(
+        df_full[df_full["tem_indice_oficial"]]
+        .groupby("instituicao_sk")["perfil_carteira"]
+        .agg(moda_com_desempate)
+    )
 
     # 1. Testes no recorte publicado (n = 592 registros, 140 instituições)
     indices = df_inst["indice_mediano"].dropna().to_numpy(dtype=float)
@@ -512,19 +542,10 @@ def analisar_estatisticas(
     df_pos = df_full[df_full["clientes_total"] > 0].copy()
     df_idx_pos = df_pos[df_pos["tem_indice_oficial"]].copy()
 
-    top15_sks = set(
-        df_full[df_full["categoria_grupo"] == "Top 15"]["instituicao_sk"].unique()
-    )
-    df_pos["eh_top15"] = df_pos["instituicao_sk"].isin(top15_sks)
-
     inst_all = (
-        df_pos.groupby(["instituicao_sk", "instituicao_canonica", "eh_top15"], as_index=False)
+        df_pos.groupby(["instituicao_sk", "instituicao_canonica"], as_index=False)
         .agg(
-            categoria_grupo=(
-                "categoria_grupo",
-                lambda s: "Top 15" if (s == "Top 15").any() else "Demais",
-            ),
-            perfil_carteira=("perfil_carteira", lambda s: s.mode().iloc[0]),
+            perfil_carteira=("perfil_carteira", moda_com_desempate),
             trimestres_total=("periodo_codigo", "count"),
             trimestres_publicados=("tem_indice_oficial", "sum"),
             indice_mediano=("indice_recalculado", "median"),
@@ -533,6 +554,8 @@ def analisar_estatisticas(
             procedentes_obs_total=("reclamacoes_procedentes", "sum"),
         )
     )
+    inst_all["categoria_grupo"] = inst_all["instituicao_sk"].map(grupos_inst)
+    inst_all["eh_top15"] = inst_all["categoria_grupo"] == "Top 15"
 
     sens_top = inst_all[inst_all["eh_top15"]]["indice_mediano"].to_numpy(dtype=float)
     sens_dem = inst_all[~inst_all["eh_top15"]]["indice_mediano"].to_numpy(dtype=float)
@@ -599,6 +622,11 @@ def analisar_estatisticas(
     }
 
     sensibilidade_base_completa: dict[str, object] = {
+        "criterio_grupo": (
+            "Top 15 ou Demais pela categoria mais frequente da instituição em todos os "
+            "seus registros; em empate, a primeira em ordem alfabética. Mesmo critério "
+            "no recorte publicado e na base com clientes informados."
+        ),
         "n_registros_clientes_positivos": len(df_pos),
         "n_instituicoes_clientes_positivos": len(inst_all),
         "comparacao_top15_vs_demais": comp_sens,
@@ -644,6 +672,9 @@ def analisar_estatisticas(
     curvas_funil = calcular_curvas_funil(taxa_global)
 
     pontos_funil: list[dict[str, object]] = []
+    inst_all = inst_all.sort_values(
+        ["indice_mediano", "instituicao_sk"], ascending=[False, True], kind="mergesort"
+    )
     for row in inst_all.itertuples(index=False):
         n_cli = float(row.clientes_mediano)
         ind_med = float(row.indice_mediano)

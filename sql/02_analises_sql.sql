@@ -172,21 +172,62 @@ enriquecido AS (
     FROM vw_ranking_historico AS r
     INNER JOIN p75_trimestre AS t ON r.periodo_codigo = t.periodo_codigo
 )
+,
+-- Valor mais frequente por instituição; em empate, o primeiro em ordem alfabética.
+-- Desempate fixo: ANY_VALUE devolvia um valor qualquer e mudava entre execuções.
+contagem_categoria AS (
+    SELECT instituicao_sk, categoria_grupo, COUNT(*) AS n
+    FROM enriquecido
+    GROUP BY instituicao_sk, categoria_grupo
+),
+categoria_inst AS (
+    SELECT instituicao_sk, categoria_grupo
+    FROM (
+        SELECT
+            instituicao_sk,
+            categoria_grupo,
+            ROW_NUMBER() OVER (
+                PARTITION BY instituicao_sk ORDER BY n DESC, categoria_grupo ASC
+            ) AS posicao
+        FROM contagem_categoria
+    )
+    WHERE posicao = 1
+),
+contagem_perfil AS (
+    SELECT instituicao_sk, perfil_carteira, COUNT(*) AS n
+    FROM enriquecido
+    GROUP BY instituicao_sk, perfil_carteira
+),
+perfil_inst AS (
+    SELECT instituicao_sk, perfil_carteira
+    FROM (
+        SELECT
+            instituicao_sk,
+            perfil_carteira,
+            ROW_NUMBER() OVER (
+                PARTITION BY instituicao_sk ORDER BY n DESC, perfil_carteira ASC
+            ) AS posicao
+        FROM contagem_perfil
+    )
+    WHERE posicao = 1
+)
 SELECT
-    instituicao_sk,
-    instituicao_canonica,
-    ANY_VALUE(categoria_grupo) AS categoria_grupo,
-    ANY_VALUE(perfil_carteira) AS perfil_carteira,
+    e.instituicao_sk,
+    e.instituicao_canonica,
+    c.categoria_grupo,
+    pf.perfil_carteira,
     COUNT(*) AS trimestres_com_indice,
     MEDIAN(indice_oficial) AS indice_mediano_historico,
-    ANY_VALUE(primeiro_indice) AS primeiro_indice,
-    ANY_VALUE(ultimo_indice) AS ultimo_indice,
-    ANY_VALUE(ultimo_indice) - ANY_VALUE(primeiro_indice) AS delta_primeiro_ultimo,
-    ANY_VALUE(ultimo_periodo) AS ultimo_periodo,
+    MIN(primeiro_indice) AS primeiro_indice,
+    MIN(ultimo_indice) AS ultimo_indice,
+    MIN(ultimo_indice) - MIN(primeiro_indice) AS delta_primeiro_ultimo,
+    MIN(ultimo_periodo) AS ultimo_periodo,
     SUM(acima_p75) AS trimestres_acima_p75,
     CAST(SUM(acima_p75) AS DOUBLE) / COUNT(*) AS proporcao_acima_p75,
-    (SUM(acima_p75) >= 4 OR (ANY_VALUE(ultimo_indice) - ANY_VALUE(primeiro_indice) >= 30.0)) AS alerta_estrutural
-FROM enriquecido
-GROUP BY instituicao_sk, instituicao_canonica
+    (SUM(acima_p75) >= 4 OR (MIN(ultimo_indice) - MIN(primeiro_indice) >= 30.0)) AS alerta_estrutural
+FROM enriquecido AS e
+INNER JOIN categoria_inst AS c ON e.instituicao_sk = c.instituicao_sk
+INNER JOIN perfil_inst AS pf ON e.instituicao_sk = pf.instituicao_sk
+GROUP BY e.instituicao_sk, e.instituicao_canonica, c.categoria_grupo, pf.perfil_carteira
 HAVING COUNT(*) >= 4
-ORDER BY indice_mediano_historico DESC;
+ORDER BY indice_mediano_historico DESC, e.instituicao_sk ASC;
